@@ -3,6 +3,9 @@ steps:
     image: rust:1.96-bookworm
     environment:
       CARGO_BUILD_JOBS: "2"
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
     commands:
       - rustup component add rustfmt clippy
       - cargo fmt --all -- --check
@@ -21,5 +24,19 @@ steps:
       - npm ci
       - npm run typecheck
       - npm run build
+    when:
+      event: [push, pull_request, manual]
+
+  deployment-config:
+    image: docker:27-cli
+    environment:
+      POSTGRES_ADMIN_PASSWORD: validation
+      MEDPROOF_DB_PASSWORD: validation
+      KC_DB_PASSWORD: validation
+      REDIS_PASSWORD: validation
+      KC_ADMIN_USER: validation
+      KC_ADMIN_PASSWORD: validation
+    commands:
+      - docker compose -f infrastructure/deploy/compose.yml config --quiet
     when:
       event: [push, pull_request, manual]

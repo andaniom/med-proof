@@ -1,0 +1,90 @@
+name: medproof-prod
+services:
+  database:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?required}
+      MEDPROOF_DB_PASSWORD: ${MEDPROOF_DB_PASSWORD:?required}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD:?required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-databases.sh:/docker-entrypoint-initdb.d/10-databases.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?required}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?required}
+    command: ["sh", "-c", "exec redis-server --bind 127.0.0.1 --requirepass \"$$REDIS_PASSWORD\" --save '' --appendonly no"]
+    ports:
+      - "127.0.0.1:18081:3000"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    mem_limit: 1024m
+    cpus: 1.0
+    restart: unless-stopped
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://database:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD:?required}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_ADMIN_USER:?required}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:?required}
+      KC_HOSTNAME: https://med-proof.emsihub.com/identity
+      KC_HTTP_RELATIVE_PATH: /identity
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+    ports:
+      - "127.0.0.1:18082:8080"
+    volumes:
+      - ./medproof-realm.json:/opt/keycloak/data/import/medproof-realm.json:ro
+    depends_on:
+      database:
+        condition: service_healthy
+  api:
+    image: medproof-api:ff0139b
+    mem_limit: 384m
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://medproof_app:${MEDPROOF_DB_PASSWORD:?required}@database:5432/medproof
+      MEDPROOF_BIND_ADDRESS: 0.0.0.0:8080
+      MEDPROOF_OIDC_ISSUER: https://med-proof.emsihub.com/identity/realms/medproof
+      MEDPROOF_OIDC_AUDIENCE: medproof-api
+      MEDPROOF_OIDC_CLIENT_ID: medproof-web
+      MEDPROOF_OIDC_REDIRECT_URI: https://med-proof.emsihub.com/auth/callback
+    ports:
+      - "127.0.0.1:18083:8080"
+    depends_on:
+      database:
+        condition: service_healthy
+  web:
+    image: medproof-web:ff0139b
+    mem_limit: 512m
+    restart: unless-stopped
+    network_mode: "service:redis"
+    environment:
+      MEDPROOF_WEB_ORIGIN: https://med-proof.emsihub.com
+      MEDPROOF_OIDC_ISSUER: https://med-proof.emsihub.com/identity/realms/medproof
+      MEDPROOF_OIDC_CLIENT_ID: medproof-web
+      MEDPROOF_API_URL: https://med-proof.emsihub.com
+      MEDPROOF_REDIS_URL: redis://:${REDIS_PASSWORD:?required}@127.0.0.1:6379
+      MEDPROOF_WEB_ALLOW_HTTP: "true"
+    depends_on:
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_started
+volumes:
+  postgres_data:
