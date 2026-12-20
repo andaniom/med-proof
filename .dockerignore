@@ -9,3 +9,13 @@
 !apps/api/src/**
 !migrations/
 !migrations/*.sql
+!apps/web/
+!apps/web/**
+**/node_modules
+**/.next
+**/.env*
+**/*.pem
+**/*.key
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
