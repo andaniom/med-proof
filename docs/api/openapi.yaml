@@ -1,0 +1,322 @@
+openapi: 3.1.0
+info:
+  title: MedProof API
+  version: 0.1.0
+paths:
+  /api/v1/auth/login:
+    post:
+      operationId: exchangeLoginCode
+      summary: Exchange a Keycloak authorization code using PKCE
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, code_verifier, nonce]
+              properties:
+                code:
+                  type: string
+                  minLength: 1
+                  maxLength: 8192
+                code_verifier:
+                  type: string
+                  minLength: 43
+                  maxLength: 128
+                nonce:
+                  type: string
+                  minLength: 43
+                  maxLength: 128
+      responses:
+        '200':
+          $ref: '#/components/responses/SessionTokens'
+        '400':
+          $ref: '#/components/responses/SessionError'
+        '401':
+          $ref: '#/components/responses/SessionError'
+        '503':
+          $ref: '#/components/responses/SessionError'
+  /api/v1/auth/refresh:
+    post:
+      operationId: refreshSession
+      summary: Refresh a Keycloak session
+      security: []
+      requestBody:
+        $ref: '#/components/requestBodies/RefreshToken'
+      responses:
+        '200':
+          $ref: '#/components/responses/SessionTokens'
+        '400':
+          $ref: '#/components/responses/SessionError'
+        '401':
+          $ref: '#/components/responses/SessionError'
+        '503':
+          $ref: '#/components/responses/SessionError'
+  /api/v1/auth/logout:
+    post:
+      operationId: revokeSession
+      summary: Revoke a Keycloak refresh token
+      security: []
+      requestBody:
+        $ref: '#/components/requestBodies/RefreshToken'
+      responses:
+        '200':
+          description: Refresh token revocation accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data, meta]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required: [revoked]
+                    properties:
+                      revoked:
+                        const: true
+                  meta:
+                    $ref: '#/components/schemas/SuccessMeta'
+        '400':
+          $ref: '#/components/responses/SessionError'
+        '503':
+          $ref: '#/components/responses/SessionError'
+  /api/v1/auth/me:
+    get:
+      operationId: getCurrentAccount
+      summary: Get the active account for a verified Keycloak access token
+      security:
+        - KeycloakBearer: []
+      responses:
+        '200':
+          description: Active local account
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentAccountResponse'
+        '401':
+          description: Missing or invalid bearer token
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+            WWW-Authenticate:
+              required: true
+              schema:
+                type: string
+              examples:
+                missing:
+                  value: Bearer
+                invalid:
+                  value: 'Bearer error="invalid_token"'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: Account access denied
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: Authentication dependency unavailable
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/health/live:
+    get:
+      operationId: getLiveness
+      summary: Check whether the API is serving HTTP
+      security: []
+      responses:
+        '200':
+          $ref: '#/components/responses/Healthy'
+  /api/v1/health/ready:
+    get:
+      operationId: getReadiness
+      summary: Check whether the API can query PostgreSQL
+      security: []
+      responses:
+        '200':
+          $ref: '#/components/responses/Healthy'
+        '503':
+          description: PostgreSQL is unavailable
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+components:
+  requestBodies:
+    RefreshToken:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [refresh_token]
+            properties:
+              refresh_token:
+                type: string
+                minLength: 1
+                maxLength: 16384
+  securitySchemes:
+    KeycloakBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  headers:
+    RequestId:
+      description: Server-generated correlation identifier
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    SessionTokens:
+      description: Session tokens for the server side web application
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, data, meta]
+            properties:
+              success:
+                const: true
+              data:
+                type: object
+                required: [access_token, refresh_token, id_token, expires_in, refresh_expires_in]
+                properties:
+                  access_token:
+                    type: string
+                  refresh_token:
+                    type: string
+                  id_token:
+                    type: [string, 'null']
+                  expires_in:
+                    type: integer
+                    minimum: 1
+                  refresh_expires_in:
+                    type: integer
+                    minimum: 1
+              meta:
+                $ref: '#/components/schemas/SuccessMeta'
+    SessionError:
+      description: Invalid request, rejected session or unavailable authentication service
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Healthy:
+      description: Health check passed
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/HealthResponse'
+  schemas:
+    SuccessMeta:
+      type: object
+      required: [request_id, timestamp]
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        timestamp:
+          type: string
+          format: date-time
+    CurrentAccountResponse:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success:
+          const: true
+        data:
+          type: object
+          required: [id, email]
+          properties:
+            id:
+              type: string
+              format: uuid
+            email:
+              type: [string, 'null']
+        meta:
+          type: object
+          required: [request_id, timestamp]
+          properties:
+            request_id:
+              type: string
+              format: uuid
+            timestamp:
+              type: string
+              format: date-time
+    HealthResponse:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success:
+          const: true
+        data:
+          type: object
+          required: [status]
+          properties:
+            status:
+              enum: [live, ready]
+        meta:
+          type: object
+          required: [request_id, timestamp]
+          properties:
+            request_id:
+              type: string
+              format: uuid
+            timestamp:
+              type: string
+              format: date-time
+    ApiError:
+      type: object
+      required: [success, error, meta]
+      properties:
+        success:
+          const: false
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: array
+              items: {}
+        meta:
+          type: object
+          required: [request_id]
+          properties:
+            request_id:
+              type: string
+              format: uuid

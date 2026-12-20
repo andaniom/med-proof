@@ -1,0 +1,79 @@
+{
+  "realm": "medproof-integration",
+  "enabled": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 300,
+  "clients": [
+    {
+      "clientId": "medproof-integration-client",
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "MedProof integration API audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "medproof-integration-api",
+            "access.token.claim": "true",
+            "id.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "medproof-wrong-audience-client",
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "Different integration API audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "another-integration-api",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "active-email",
+      "email": "keycloak-active@example.test",
+      "firstName": "Synthetic",
+      "lastName": "Active",
+      "enabled": true,
+      "credentials": [{"type": "password", "value": "synthetic-local-fixture-password", "temporary": false}]
+    },
+    {
+      "username": "active-null",
+      "email": "keycloak-null@example.test",
+      "firstName": "Synthetic",
+      "lastName": "Nullable",
+      "enabled": true,
+      "credentials": [{"type": "password", "value": "synthetic-local-fixture-password", "temporary": false}]
+    },
+    {
+      "username": "inactive",
+      "email": "inactive@example.test",
+      "firstName": "Synthetic",
+      "lastName": "Inactive",
+      "enabled": true,
+      "credentials": [{"type": "password", "value": "synthetic-local-fixture-password", "temporary": false}]
+    },
+    {
+      "username": "unlinked",
+      "email": "matching-email@example.test",
+      "firstName": "Synthetic",
+      "lastName": "Unlinked",
+      "enabled": true,
+      "credentials": [{"type": "password", "value": "synthetic-local-fixture-password", "temporary": false}]
+    }
+  ]
+}

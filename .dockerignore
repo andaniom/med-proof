@@ -1,0 +1,11 @@
+**
+!Cargo.toml
+!Cargo.lock
+!apps/
+!apps/api/
+!apps/api/Cargo.toml
+!apps/api/build.rs
+!apps/api/src/
+!apps/api/src/**
+!migrations/
+!migrations/*.sql

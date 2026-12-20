@@ -1,0 +1,25 @@
+steps:
+  rust:
+    image: rust:1.96-bookworm
+    environment:
+      CARGO_BUILD_JOBS: "2"
+    commands:
+      - rustup component add rustfmt clippy
+      - cargo fmt --all -- --check
+      - cargo clippy --locked --workspace --all-targets -- -D warnings
+      - cargo test --locked --workspace
+      - cargo build --locked --workspace
+    when:
+      event: [push, pull_request, manual]
+
+  web:
+    image: node:22-bookworm
+    environment:
+      NEXT_TELEMETRY_DISABLED: "1"
+    commands:
+      - cd apps/web
+      - npm ci
+      - npm run typecheck
+      - npm run build
+    when:
+      event: [push, pull_request, manual]

@@ -1,0 +1,15 @@
+/.env
+/target/
+**/node_modules/
+**/.next/
+**/*.tsbuildinfo
+**/playwright-report/
+**/test-results/
+**/.results/
+/.env.sprint2
+/.local/
+
+# Local OS and environment files
+.DS_Store
+**/.env*
+!**/.env.example
